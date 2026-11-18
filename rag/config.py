@@ -24,7 +24,7 @@ INDEX_META_PATH = INDEX_DIR / "meta.json"
 REPORT_DIR = Path(
     os.environ.get(
         "ODE_RAG_REPORT_DIR",
-        ROOT.parent / "微分方程_知识点与考点集合分析",
+        ROOT.parent / "knowledge-base",
     )
 ).resolve()
 IMA_API = Path.home() / ".kimi-code/skills/ima-skill/ima_api.cjs"

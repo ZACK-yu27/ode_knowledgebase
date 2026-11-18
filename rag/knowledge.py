@@ -122,9 +122,9 @@ def parse_entry_blocks(path, kind, manifest_by_id):
 
 def build_entries(manifest):
     manifest_by_id = {doc["doc_id"]: doc for doc in manifest}
-    root = REPORT_DIR / "04_集合运算"
-    knowledge_files = sorted((root / "04_知识点并集").glob("*.md"), key=lambda p: natural_sort_key(p.name))
-    exam_files = sorted((root / "05_考点并集").glob("*.md"), key=lambda p: natural_sort_key(p.name))
+    root = REPORT_DIR / "set-operations"
+    knowledge_files = sorted((root / "knowledge-union").glob("*.md"), key=lambda p: natural_sort_key(p.name))
+    exam_files = sorted((root / "exam-union").glob("*.md"), key=lambda p: natural_sort_key(p.name))
     entries = []
     for path in knowledge_files:
         entries.extend(parse_entry_blocks(path, "knowledge", manifest_by_id))

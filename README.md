@@ -9,6 +9,8 @@
 - 浏览器原页预览
 - 可选 Kimi 生成式回答
 
+> 课程级教学身份、满分训练规范、考试倒计时和每轮会话归档规则见上级目录的 [AGENTS.md](../AGENTS.md)。学习历史位于 [learning-log/](../learning-log/README.md)。
+
 ## 当前语料
 
 | 来源 | 文档数 | 页数 | 文本页面 | 扫描页面 |
@@ -65,7 +67,7 @@
 在项目目录运行：
 
 ```bash
-cd 微分方程_RAG知识库
+cd ode-rag
 
 # 1. 从 IMA 恢复原始 PDF 与逐页文本
 python scripts/restore_corpus.py
@@ -170,7 +172,7 @@ python run.py stats
 ## 目录结构
 
 ```text
-微分方程_RAG知识库/
+ode-rag/
 ├── README.md
 ├── run.py                    CLI 与 Web 启动入口
 ├── requirements.txt
@@ -213,7 +215,7 @@ python run.py stats
 ## 数据来源与可复现性
 
 - 原始 PDF 从 IMA 知识库「微分方程」动态获取。
-- 默认报告目录为同级目录 `../微分方程_知识点与考点集合分析`。
+- 默认报告目录为同级目录 `../knowledge-base`。
 - 可设置 `ODE_RAG_REPORT_DIR` 覆盖。
 - IMA 凭证由现有 `ima_api.cjs` 从用户配置读取，不写入项目文件。
 - 重新下载原文需要本机 Node.js 与已配置的 IMA 凭证。
