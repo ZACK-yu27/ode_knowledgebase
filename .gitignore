@@ -1,6 +1,7 @@
 data/corpus/pdfs/
 data/corpus/pages/
 data/index/
+data/history/
 __pycache__/
 *.pyc
 .venv/

@@ -17,6 +17,7 @@ from rag.config import (  # noqa: E402
     TFIDF_VECTORIZER_PATH,
 )
 from rag.generation import answer_question, format_sources  # noqa: E402
+from rag.history import log_interaction, read_history  # noqa: E402
 from rag.retrieval import SearchEngine  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -46,6 +47,21 @@ def print_search(hits):
         print(f"    {hit.get('snippet', '')}")
 
 
+def record_cli(query, hits, args, mode, result=None):
+    try:
+        log_interaction(
+            query,
+            hits,
+            {"source": args.source, "type": args.type, "topic": args.topic},
+            mode=mode,
+            answer_mode=(result or {}).get("mode"),
+            warning=(result or {}).get("warning"),
+            answer_summary=(result or {}).get("answer"),
+        )
+    except Exception as exc:
+        print(f"[提示] 本次会话尚未归档: {exc}", file=sys.stderr)
+
+
 def command_search(args):
     require_index()
     engine = SearchEngine.load()
@@ -56,6 +72,7 @@ def command_search(args):
         content_type=args.type,
         topic=args.topic,
     )
+    record_cli(args.query, hits, args, "search")
     if args.json:
         print(json.dumps(hits, ensure_ascii=False, indent=2))
     else:
@@ -73,6 +90,7 @@ def command_ask(args):
         topic=args.topic,
     )
     result = answer_question(args.query, hits, generate=args.kimi)
+    record_cli(args.query, hits, args, "ask", result)
     if result.get("warning"):
         print(f"[提示] {result['warning']}\n", file=sys.stderr)
     print(result["answer"])
@@ -99,6 +117,18 @@ def command_stats(args):
             indent=2,
         )
     )
+
+
+def command_history(args):
+    records = read_history(args.limit)
+    if not records:
+        print("暂无历史记录。")
+        return
+    for record in records:
+        print(f"[{record['date']} {record['time']}] {record['query']}")
+        print(f"  主题：{record['topic']} | 模式：{record['mode']} | 条目：{'、'.join(record.get('entries', []))}")
+        print(f"  证据：{record.get('evidence', '')}")
+        print(f"  下次复习：{record.get('next_review', '')}")
 
 
 def command_serve(args):
@@ -132,6 +162,10 @@ def main():
 
     stats = subparsers.add_parser("stats", help="查看语料与索引统计")
     stats.set_defaults(func=command_stats)
+
+    history = subparsers.add_parser("history", help="查看检索与问答历史")
+    history.add_argument("--limit", type=int, default=20)
+    history.set_defaults(func=command_history)
 
     serve = subparsers.add_parser("serve", help="启动本地 Web 知识库")
     serve.add_argument("--host", default="127.0.0.1")

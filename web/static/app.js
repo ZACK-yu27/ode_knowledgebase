@@ -16,6 +16,7 @@
   const pageImage = $("#page-image");
   const pageTitle = $("#page-title");
   const pageMeta = $("#page-meta");
+  let historyRecords = [];
 
   const escapeHTML = (value) => String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -150,6 +151,10 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "检索失败");
       renderHits(data.hits);
+      if (data.history_error) {
+        resultCount.textContent += `；历史归档失败：${data.history_error}`;
+      }
+      loadHistory();
     } catch (error) {
       results.innerHTML = `<div class="empty">检索失败：${escapeHTML(error.message)}</div>`;
     }
@@ -173,14 +178,16 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "生成失败");
       answerMode.textContent = data.mode === "kimi" ? "KIMI GENERATION" : "EXTRACTIVE FALLBACK";
-      if (data.warning) {
-        answerWarning.textContent = data.warning;
+      const warningParts = [data.warning, data.history_error ? `历史归档失败：${data.history_error}` : null].filter(Boolean);
+      if (warningParts.length) {
+        answerWarning.textContent = warningParts.join("；");
         answerWarning.classList.remove("hidden");
       } else {
         answerWarning.classList.add("hidden");
       }
       answerBox.innerHTML = renderMarkdown(data.answer);
       renderHits(data.hits || []);
+      loadHistory();
     } catch (error) {
       answerMode.textContent = "ERROR";
       answerBox.innerHTML = `<div class="empty">生成失败：${escapeHTML(error.message)}</div>`;
@@ -223,6 +230,54 @@
     }
   }
 
+  function renderHistory(records) {
+    const container = $("#history");
+    if (!records.length) {
+      container.innerHTML = '<div class="empty">暂无历史记录。下一次检索或问答会自动写入学习周报。</div>';
+      return;
+    }
+    container.innerHTML = records.map((record, index) => {
+      const mode = record.mode === "search" ? "检索" : (record.answer_mode === "kimi" ? "Kimi 回答" : "抽取式回答");
+      const entries = (record.entries || []).join("、") || "无命中条目";
+      const title = record.topic || "课程检索";
+      const summary = record.key_conclusion || "";
+      return `
+        <button type="button" class="history-item" data-history-index="${index}">
+          <div class="history-top">
+            <span class="history-time">${escapeHTML(record.date || "")} ${escapeHTML(record.time || "")}</span>
+            <span class="mode-badge">${escapeHTML(mode)}</span>
+          </div>
+          <div class="history-query">${escapeHTML(record.query || "")}</div>
+          <div class="history-meta">${escapeHTML(title)} · ${escapeHTML(entries)}</div>
+          <div class="history-summary">${escapeHTML(summary)}</div>
+          <div class="history-foot">已同步 learning-log/${escapeHTML(record.week || "")}.md</div>
+        </button>`;
+    }).join("");
+  }
+
+  async function loadHistory() {
+    try {
+      const response = await fetch("/api/history?limit=40");
+      const records = await response.json();
+      if (!response.ok) throw new Error(records.error || "历史加载失败");
+      historyRecords = records;
+      renderHistory(records);
+    } catch (error) {
+      $("#history").innerHTML = `<div class="empty">历史记录加载失败：${escapeHTML(error.message)}</div>`;
+    }
+  }
+
+  function restoreHistory(index) {
+    const record = historyRecords[index];
+    if (!record) return;
+    queryInput.value = record.query || "";
+    const filters = record.filters || {};
+    sourceInput.value = filters.source || "";
+    typeInput.value = filters.type || "";
+    topicInput.value = filters.topic || "";
+    runSearch();
+  }
+
   form.addEventListener("submit", runSearch);
   askButton.addEventListener("click", askKimi);
   results.addEventListener("click", (event) => {
@@ -246,5 +301,11 @@
       queryInput.focus();
     }
   });
+  $("#history-refresh").addEventListener("click", loadHistory);
+  $("#history").addEventListener("click", (event) => {
+    const item = event.target.closest(".history-item");
+    if (item) restoreHistory(Number(item.dataset.historyIndex));
+  });
   loadStats();
+  loadHistory();
 })();

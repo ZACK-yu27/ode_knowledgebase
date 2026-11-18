@@ -8,6 +8,7 @@
 - 带 PDF 页码的证据
 - 浏览器原页预览
 - 可选 Kimi 生成式回答
+- 检索/问答历史，自动同步到课程根目录 `learning-log/` 的周度日志与索引
 
 > 课程级教学身份、满分训练规范、考试倒计时和每轮会话归档规则见上级目录的 [AGENTS.md](../AGENTS.md)。学习历史位于 [learning-log/](../learning-log/README.md)。
 
@@ -144,7 +145,22 @@ python run.py serve --port 8765
 - 结果评分与证据片段
 - 点击页码打开 PDF 原页
 - “Kimi 回答”按钮
+- 历史记录面板：显示时间、模式、主题和条目编号，点击可恢复问题与筛选条件
 - 像素风界面，移动端可缩放
+
+### 历史记录
+
+```bash
+python run.py history --limit 20
+```
+
+每次 CLI 或 Web 检索/问答都会写入：
+
+- `data/history/history.jsonl`：结构化历史记录；
+- `../learning-log/YYYY-Www.md`：按 ISO 周追加的学习摘要；
+- `../learning-log/index.md`：学习索引。
+
+只保存问题、命中条目、页码、回答模式和摘要，不保存完整对话或整页教材。
 
 ### 统计
 
@@ -156,8 +172,9 @@ python run.py stats
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
-| GET | `/api/search?q=...&source=教材&type=exam&topic=05_非线性` | 混合检索 |
-| POST | `/api/ask` | 检索并生成回答 |
+| GET | `/api/search?q=...&source=教材&type=exam&topic=05_非线性` | 混合检索并写入历史 |
+| POST | `/api/ask` | 检索、回答并同步学习档案 |
+| GET | `/api/history?limit=50` | 查询最近历史记录 |
 | GET | `/api/stats` | 语料和索引统计 |
 | GET | `/api/docs` | 17 份文档清单 |
 | GET | `/api/page/<doc_id>/<page>.png` | 渲染 PDF 原页 |
@@ -189,6 +206,7 @@ ode-rag/
 │   ├── knowledge.py          分册解析与检索块生成
 │   ├── retrieval.py          BM25 + TF-IDF + 过滤 + 重排
 │   ├── generation.py         抽取式回答与 Kimi 生成
+│   ├── history.py            JSONL 历史与 learning-log 周度同步
 │   └── server.py             Flask API
 ├── scripts/
 │   ├── restore_corpus.py     恢复 17 份 PDF 与页面文本
@@ -206,11 +224,13 @@ ode-rag/
 │   │   ├── entries.jsonl     396 个结构化条目
 │   │   ├── chunks.jsonl      822 个检索块
 │   │   └── stats.json
-│   └── index/
-│       ├── bm25.pkl
-│       ├── tfidf_vectorizer.joblib
-│       ├── tfidf_matrix.npz
-│       └── meta.json
+│   ├── index/
+│   │   ├── bm25.pkl
+│   │   ├── tfidf_vectorizer.joblib
+│   │   ├── tfidf_matrix.npz
+│   │   └── meta.json
+│   └── history/              用户检索/问答历史（不提交 Git）
+│       └── history.jsonl
 ├── web/
 │   ├── templates/index.html
 │   └── static/
@@ -240,11 +260,12 @@ python scripts/selfcheck.py
 - 每个页码引用均在文档页数范围内
 - 8 组课程问题的前 5 条召回
 - Flask 首页、检索 API、PDF 原页渲染
+- 检索与问答各产生一条历史，JSONL、周度学习日志和索引同步一致
 
 当前结果：
 
 ```json
-{"status":"PASS","documents":17,"pages":658,"chunks":822,"queries":8,"server":"OK"}
+{"status":"PASS","documents":17,"pages":658,"chunks":822,"queries":8,"server":"OK","history_records":2,"learning_log_sync":"OK"}
 ```
 
 Kimi 生成链路也已用真实问题验证，能返回带教材/课件页码引用的回答。

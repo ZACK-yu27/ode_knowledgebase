@@ -7,6 +7,7 @@ from flask import Flask, Response, jsonify, render_template, request
 
 from .config import MANIFEST_PATH, ROOT, WEB_DIR
 from .generation import answer_question
+from .history import log_interaction, read_history
 from .retrieval import SearchEngine
 
 app = Flask(
@@ -49,6 +50,12 @@ def api_docs():
     return jsonify(manifest())
 
 
+@app.get("/api/history")
+def api_history():
+    limit = max(1, min(200, int(request.args.get("limit", 50))))
+    return jsonify(read_history(limit))
+
+
 @app.get("/api/search")
 def api_search():
     query = request.args.get("q", "").strip()
@@ -59,11 +66,25 @@ def api_search():
     content_type = request.args.get("type") or None
     topic = request.args.get("topic") or None
     hits = engine().search(query, top_k=top_k, source=source, content_type=content_type, topic=topic)
+    history_id = None
+    history_error = None
+    try:
+        record = log_interaction(
+            query,
+            hits,
+            {"source": source, "type": content_type, "topic": topic},
+            mode="search",
+        )
+        history_id = record["history_id"]
+    except Exception as exc:
+        history_error = str(exc)
     return jsonify(
         {
             "query": query,
             "hits": [serializable_hit(hit) for hit in hits],
             "stats": engine().stats(),
+            "history_id": history_id,
+            "history_error": history_error,
         }
     )
 
@@ -80,10 +101,27 @@ def api_ask():
     topic = payload.get("topic") or None
     hits = engine().search(query, top_k=top_k, source=source, content_type=content_type, topic=topic)
     result = answer_question(query, hits, generate=bool(payload.get("generate")))
+    history_id = None
+    history_error = None
+    try:
+        record = log_interaction(
+            query,
+            hits,
+            {"source": source, "type": content_type, "topic": topic},
+            mode="ask",
+            answer_mode=result["mode"],
+            warning=result.get("warning"),
+            answer_summary=result["answer"],
+        )
+        history_id = record["history_id"]
+    except Exception as exc:
+        history_error = str(exc)
     return jsonify(
         {
             "query": query,
             "hits": [serializable_hit(hit) for hit in hits],
+            "history_id": history_id,
+            "history_error": history_error,
             **result,
         }
     )
