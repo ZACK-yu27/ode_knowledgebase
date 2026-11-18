@@ -64,26 +64,32 @@
 
 ## 快速开始
 
+课程根目录已经提供 `.venv`，直接依赖见 `requirements.txt`，完整传递依赖锁定在 `requirements.lock.txt`。依赖安装命令：
+
+```powershell
+# 在课程根目录
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
+```
+
+`restore_corpus.py` 额外需要系统 Node.js ≥ 18；`--kimi` 生成模式额外需要本机已登录的 Kimi CLI。这两项不是 Python 包，无法放进 venv。
+
 在项目目录运行：
 
-```bash
+```powershell
 cd ode-rag
 
-# 1. 从 IMA 恢复原始 PDF 与逐页文本
-python scripts/restore_corpus.py
+# 1. 从 IMA 恢复原始 PDF 与逐页文本（需要系统 Node.js）
+..\.venv\Scripts\python.exe scripts\restore_corpus.py
 
 # 2. 解析结构化条目并生成检索块
-python scripts/build_knowledge.py
+..\.venv\Scripts\python.exe scripts\build_knowledge.py
 
 # 3. 构建 BM25 + TF-IDF 混合索引
-python scripts/build_index.py
+..\.venv\Scripts\python.exe scripts\build_index.py
 ```
 
-依赖见 `requirements.txt`。当前环境已经安装所需库，也可以自行创建虚拟环境：
-
-```bash
-pip install -r requirements.txt
-```
+若已经在当前终端激活 `.venv`，可以把 `..\.venv\Scripts\python.exe` 简写为 `python`。后续命令默认使用该虚拟环境。
 
 ## 使用方式
 
