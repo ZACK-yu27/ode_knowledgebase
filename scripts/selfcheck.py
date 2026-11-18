@@ -7,6 +7,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,10 +150,15 @@ def main():
         learning_response = client.get("/api/visual/history")
         assert learning_response.status_code == 200
         assert learning_response.get_json()["total"] == history_count
+        assert learning_response.get_json()["analysis_window"] == history_count
         for model in ["logistic", "limit_cycle", "pendulum"]:
             response = client.get(f"/api/visual/phase?model={model}")
             assert response.status_code == 200
             assert response.get_json()["trajectory"]
+        start = time.monotonic()
+        allowed_extreme = client.get("/api/visual/phase?model=pendulum&g=100&l=0.001&t_end=3.97")
+        assert allowed_extreme.status_code == 200
+        assert time.monotonic() - start < 3.0
         invalid_response = client.get("/api/visual/phase?model=unknown")
         assert invalid_response.status_code == 400
         for bad in ["abc", "", "nan", "inf", "-inf"]:
