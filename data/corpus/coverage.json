@@ -1,0 +1,20 @@
+{
+  "documents": 17,
+  "pages": 658,
+  "text_pages": 394,
+  "no_text_pages": 264,
+  "by_source": {
+    "教材": {
+      "documents": 1,
+      "pages": 264
+    },
+    "课件": {
+      "documents": 7,
+      "pages": 317
+    },
+    "讲义": {
+      "documents": 9,
+      "pages": 77
+    }
+  }
+}
