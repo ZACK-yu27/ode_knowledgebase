@@ -63,6 +63,39 @@
 
 > 向量层目前是 TF-IDF 稀疏向量，不是神经 embedding。这样无需下载大模型即可离线运行。`rag/retrieval.py` 的接口可以后续替换成 BGE、m3e 或其他多语言向量模型。
 
+## 可视化模块
+
+现有知识库前端直接提供 `/visual` 页面：主页点击“打开可视化”，或在 Logistic、极限环、数学摆相关检索卡片中点击“查看相图/解曲线”。
+
+### 三个视图
+
+1. **主题覆盖热力图**
+   - 7 个数学主题 × 教材/课件/讲义；
+   - 按规范化条目数显示覆盖强度，并提供来源组合统计。
+2. **交互式数学模型**
+   - Logistic：方向场与解曲线；
+   - 极限环：相平面轨迹与方向场；
+   - 数学摆：角度—角速度相图。
+3. **学习档案概览**
+   - 按主题、ISO 周、回答模式统计历史；
+   - 展示下次复习日期与最近记录；
+   - 只读，查看页面不会产生新学习记录。
+
+### API
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/visual` | 打开现有前端的可视化页面 |
+| GET | `/api/visual/coverage` | 主题 × 来源覆盖数据 |
+| GET | `/api/visual/history` | 学习历史统计 |
+| GET | `/api/visual/phase?model=logistic&r=0.6&K=100&y0=20&t_end=20` | Logistic 解与方向场 |
+| GET | `/api/visual/phase?model=limit_cycle&r0=0.5&theta0=0&t_end=20` | 极限环轨迹 |
+| GET | `/api/visual/phase?model=pendulum&g=9.81&l=1&mu=0.1&m=1&theta0=0.8&omega0=0&t_end=20` | 数学摆相图 |
+
+模型参数有限且经过校验。非法模型、负数/零容量、非有限参数返回 400。相关条目和 PDF 页码由 `entries.jsonl` 自动关联，前端可直接打开原页。
+
+可视化不替代定理证明、条件检查或教材证据。没有明确模型和参数时不生成图；普通定义、证明、计算和检索不需要自动配图。
+
 ## 快速开始
 
 课程根目录已经提供 `.venv`，直接依赖见 `requirements.txt`，完整传递依赖锁定在 `requirements.lock.txt`。依赖安装命令：
@@ -207,6 +240,8 @@ ode-rag/
 │   ├── retrieval.py          BM25 + TF-IDF + 过滤 + 重排
 │   ├── generation.py         抽取式回答与 Kimi 生成
 │   ├── history.py            JSONL 历史与 learning-log 周度同步
+│   ├── visual_structured.py  覆盖与学习统计
+│   ├── visual_math.py        数学模型与数值轨迹
 │   └── server.py             Flask API
 ├── scripts/
 │   ├── restore_corpus.py     恢复 17 份 PDF 与页面文本
@@ -233,9 +268,12 @@ ode-rag/
 │       └── history.jsonl
 ├── web/
 │   ├── templates/index.html
+│   ├── templates/visual.html
 │   └── static/
 │       ├── app.js
-│       └── style.css
+│       ├── visual.js
+│       ├── style.css
+│       └── visual.css
 ```
 
 ## 数据来源与可复现性
@@ -261,11 +299,12 @@ python scripts/selfcheck.py
 - 8 组课程问题的前 5 条召回
 - Flask 首页、检索 API、PDF 原页渲染
 - 检索与问答各产生一条历史，JSONL、周度学习日志和索引同步一致
+- 覆盖图、学习统计和三个数学模型接口，以及非法参数处理
 
 当前结果：
 
 ```json
-{"status":"PASS","documents":17,"pages":658,"chunks":822,"queries":8,"server":"OK","history_records":2,"learning_log_sync":"OK"}
+{"status":"PASS","documents":17,"pages":658,"chunks":822,"queries":8,"server":"OK","history_records":2,"learning_log_sync":"OK","visual_api":"OK","visual_models":3}
 ```
 
 Kimi 生成链路也已用真实问题验证，能返回带教材/课件页码引用的回答。

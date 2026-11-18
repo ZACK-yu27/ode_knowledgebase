@@ -9,6 +9,8 @@ from .config import MANIFEST_PATH, ROOT, WEB_DIR
 from .generation import answer_question
 from .history import log_interaction, read_history
 from .retrieval import SearchEngine
+from .visual_math import phase_payload
+from .visual_structured import coverage_payload, learning_payload
 
 app = Flask(
     __name__,
@@ -36,6 +38,31 @@ def serializable_hit(hit):
 @app.get("/")
 def index():
     return render_template("index.html")
+
+
+@app.get("/visual")
+def visual_page():
+    return render_template("visual.html")
+
+
+@app.get("/api/visual/coverage")
+def api_visual_coverage():
+    return jsonify(coverage_payload())
+
+
+@app.get("/api/visual/history")
+def api_visual_history():
+    return jsonify(learning_payload())
+
+
+@app.get("/api/visual/phase")
+def api_visual_phase():
+    model = request.args.get("model", "")
+    params = {key: value for key, value in request.args.items() if key != "model"}
+    try:
+        return jsonify(phase_payload(model, params))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @app.get("/api/stats")

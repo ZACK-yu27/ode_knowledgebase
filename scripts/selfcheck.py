@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import json
+import math
 import os
 import re
 import shutil
@@ -97,6 +98,56 @@ def main():
         history_response = client.get("/api/history?limit=10")
         assert history_response.status_code == 200 and len(history_response.get_json()) == 2
         history_count = 2
+
+        from rag.visual_math import phase_payload
+        from rag.visual_structured import coverage_payload, learning_payload
+
+        visual_coverage = coverage_payload()
+        assert len(visual_coverage["topics"]) == 7
+        assert visual_coverage["totals"]["entries"] == 396
+        learning = learning_payload()
+        assert learning["total"] == history_count
+        for model in ["logistic", "limit_cycle", "pendulum"]:
+            payload = phase_payload(model, {})
+            assert payload["trajectory"] and payload["field"]
+            assert payload["doc_pages"]
+        logistic = phase_payload("logistic", {})
+        assert abs(logistic["trajectory"][-1]["y"] - 100) < 1
+        limit_cycle = phase_payload("limit_cycle", {"r0": 0.5, "t_end": 40})
+        last = limit_cycle["trajectory"][-1]
+        assert abs((last["x"] ** 2 + last["y"] ** 2) ** 0.5 - 1) < 0.05
+        pendulum = phase_payload("pendulum", {})
+        params = pendulum["params"]
+        initial = pendulum["trajectory"][0]
+        final = pendulum["trajectory"][-1]
+        initial_energy = 0.5 * params["m"] * params["l"] ** 2 * initial["y"] ** 2 + params["m"] * params["g"] * params["l"] * (1 - math.cos(initial["x"]))
+        final_energy = 0.5 * params["m"] * params["l"] ** 2 * final["y"] ** 2 + params["m"] * params["g"] * params["l"] * (1 - math.cos(final["x"]))
+        assert final_energy <= initial_energy + 1e-6
+        for bad_model, bad_params in [("unknown", {}), ("logistic", {"K": -1}), ("pendulum", {"m": 0})]:
+            try:
+                phase_payload(bad_model, bad_params)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"非法参数未拒绝: {bad_model} {bad_params}")
+
+        assert client.get("/visual").status_code == 200
+        coverage_response = client.get("/api/visual/coverage")
+        assert coverage_response.status_code == 200
+        coverage_data = coverage_response.get_json()
+        assert len(coverage_data["topics"]) == 7
+        assert coverage_data["totals"]["entries"] == 396
+        learning_response = client.get("/api/visual/history")
+        assert learning_response.status_code == 200
+        assert learning_response.get_json()["total"] == history_count
+        for model in ["logistic", "limit_cycle", "pendulum"]:
+            response = client.get(f"/api/visual/phase?model={model}")
+            assert response.status_code == 200
+            assert response.get_json()["trajectory"]
+        invalid_response = client.get("/api/visual/phase?model=unknown")
+        assert invalid_response.status_code == 400
+        history_after_visual = client.get("/api/history?limit=10")
+        assert len(history_after_visual.get_json()) == history_count
     finally:
         shutil.rmtree(history_dir, ignore_errors=True)
         shutil.rmtree(log_dir, ignore_errors=True)
@@ -114,6 +165,8 @@ def main():
                 "server": "OK",
                 "history_records": history_count,
                 "learning_log_sync": "OK",
+                "visual_api": "OK",
+                "visual_models": 3,
             },
             ensure_ascii=False,
         )

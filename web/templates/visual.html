@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ODE VISUAL // 微分方程可视化</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='visual.css') }}">
+</head>
+<body>
+  <div class="scanlines"></div>
+  <main class="shell">
+    <header class="hero pixel-box">
+      <div class="eyebrow">ODE RAG / VISUAL LAB / SAME KNOWLEDGE BASE</div>
+      <h1>ODE VISUAL <span>微分方程可视化</span></h1>
+      <p class="subtitle">主题覆盖 · 数学模型 · 学习档案 | 图用于理解，不代替证明与页码证据</p>
+      <div class="visual-nav">
+        <a class="btn primary" href="/">← 返回知识库检索</a>
+        <span class="stat">与现有 RAG 共用数据和服务</span>
+      </div>
+    </header>
+
+    <nav class="visual-tabs pixel-box" aria-label="可视化视图">
+      <button class="tab active" data-view="coverage">01 / 主题覆盖</button>
+      <button class="tab" data-view="math">02 / 数学模型</button>
+      <button class="tab" data-view="history">03 / 学习档案</button>
+    </nav>
+
+    <section id="view-coverage" class="visual-view pixel-box">
+      <div class="panel-head">
+        <div>
+          <h2>主题覆盖热力图</h2>
+          <p class="muted">7 个主题 × 教材/课件/讲义；数值表示该来源下的规范化条目数。</p>
+        </div>
+      </div>
+      <div id="coverage-summary" class="stat-row"></div>
+      <div id="coverage-chart" class="chart-frame"></div>
+      <div id="coverage-membership" class="membership-grid"></div>
+    </section>
+
+    <section id="view-math" class="visual-view pixel-box hidden">
+      <div class="panel-head">
+        <div>
+          <h2>交互式数学模型</h2>
+          <p class="muted">只允许三个知识库内已核验的模型；修改参数后由 SciPy/解析公式重新计算。</p>
+        </div>
+      </div>
+      <div class="math-toolbar">
+        <label>模型
+          <select id="model-select">
+            <option value="logistic">Logistic：方向场与解曲线</option>
+            <option value="limit_cycle">极限环：相平面轨迹</option>
+            <option value="pendulum">数学摆：角度—角速度相图</option>
+          </select>
+        </label>
+        <button id="recalculate" class="btn accent" type="button">重新计算</button>
+      </div>
+      <div id="math-params" class="params-grid"></div>
+      <div id="math-error" class="warning hidden"></div>
+      <div id="math-title" class="math-title"></div>
+      <div id="math-formula" class="formula-box"></div>
+      <div class="canvas-wrap">
+        <canvas id="phase-canvas" width="1000" height="560" aria-label="数学模型图"></canvas>
+      </div>
+      <div id="math-notes" class="notes-list"></div>
+      <div id="math-related" class="related-box"></div>
+      <div id="math-citations" class="citations"></div>
+    </section>
+
+    <section id="view-history" class="visual-view pixel-box hidden">
+      <div class="panel-head">
+        <div>
+          <h2>学习档案概览</h2>
+          <p class="muted">只读展示历史检索与问答；查看本页不会新增学习记录。</p>
+        </div>
+      </div>
+      <div id="history-summary" class="stat-row"></div>
+      <div class="history-chart-grid">
+        <div>
+          <h3>按主题</h3>
+          <div id="history-topics" class="bar-chart"></div>
+        </div>
+        <div>
+          <h3>按 ISO 周</h3>
+          <div id="history-weeks" class="bar-chart"></div>
+        </div>
+      </div>
+      <h3>下次复习</h3>
+      <div id="history-reviews" class="review-table"></div>
+      <h3>最近记录</h3>
+      <div id="history-recent" class="history-recent"></div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='visual.js') }}"></script>
+</body>
+</html>

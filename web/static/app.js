@@ -94,6 +94,15 @@
     return labels;
   }
 
+  function visualModelFor(entryId) {
+    const models = {
+      logistic: ["K025", "K030", "E016", "E017"],
+      limit_cycle: ["K189", "K190", "K191", "E103"],
+      pendulum: ["K023", "K138", "K181", "K182"],
+    };
+    return Object.entries(models).find(([, ids]) => ids.includes(entryId))?.[0] || null;
+  }
+
   function renderHit(hit) {
     const sources = (hit.sources || []).map((source) => `<span class="badge">${escapeHTML(source)}</span>`).join("");
     const kindLabel = hit.content_type === "exam" ? "考点" : (hit.content_type === "knowledge" ? "知识点" : "页面");
@@ -102,6 +111,8 @@
     const cites = pageLabels(hit).slice(0, 8).map((item) => {
       return `<button class="cite-btn" data-doc="${item.doc_id}" data-page="${item.page}" data-title="${escapeHTML(item.title)}" data-source="${escapeHTML(item.source)}">${escapeHTML(item.source)} · p.${item.page}</button>`;
     }).join("");
+    const visualModel = visualModelFor(hit.entry_id);
+    const visualLink = visualModel ? `<a class="cite-btn" href="/visual?model=${visualModel}&entry=${shortId}">查看相图/解曲线</a>` : "";
     return `
       <article class="result-card">
         <div class="result-top">
@@ -115,7 +126,7 @@
           ${hit.topic ? `<span class="badge">${escapeHTML(hit.topic)}</span>` : ""}
         </div>
         <div class="snippet">${escapeHTML(hit.snippet || "")}</div>
-        <div class="citations">${cites || '<span class="muted">该条目没有页级定位</span>'}</div>
+        <div class="citations">${cites || '<span class="muted">该条目没有页级定位</span>'}${visualLink}</div>
       </article>`;
   }
 
