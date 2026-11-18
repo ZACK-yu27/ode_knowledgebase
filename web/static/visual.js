@@ -113,11 +113,14 @@
     error.classList.add("hidden");
     const newModel = !state.phase || state.phase.model !== currentModel;
     try {
+      if (newModel) {
+        state.phase = await fetchJSON(`/api/visual/phase?model=${currentModel}`);
+        renderParams();
+      }
       const inputs = Object.fromEntries([...document.querySelectorAll("#math-params input")].map((input) => [input.name, input.value]));
       const params = new URLSearchParams({ model: currentModel, ...inputs });
       const data = await fetchJSON(`/api/visual/phase?${params.toString()}`);
       state.phase = data;
-      if (newModel) renderParams();
       renderPhase(data);
     } catch (error) {
       const canvas = $("#phase-canvas");

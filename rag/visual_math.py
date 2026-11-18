@@ -142,7 +142,7 @@ def pendulum_payload(params):
     if cycles > MAX_CYCLES:
         raise ValueError(f"参数使振荡周期数超过 {MAX_CYCLES}，请减小 g/l 或 t_end")
     if damping_time > MAX_DAMPING_TIME:
-        raise ValueError(f"参数使阻尼时间尺度过强，请减小 μ/m 或 t_end")
+        raise ValueError("参数使阻尼时间尺度过强，请减小 μ/m 或 t_end")
     sample_count = min(5000, max(500, int(math.ceil(cycles * 25))))
 
     def rhs(_, state):
