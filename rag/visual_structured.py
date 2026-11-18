@@ -2,7 +2,7 @@ import json
 from collections import Counter
 
 from .config import ENTRIES_PATH
-from .history import read_history
+from .history import history_dir, read_history
 
 SOURCES = ["教材", "课件", "讲义"]
 
@@ -43,17 +43,25 @@ def coverage_payload():
     }
 
 
+def load_all_history():
+    path = history_dir() / "history.jsonl"
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def learning_payload():
+    all_records = load_all_history()
     records = read_history(200)
-    by_topic = Counter(record.get("topic") or "未分类" for record in records)
-    by_week = Counter(record.get("week") or "未知周次" for record in records)
+    by_topic = Counter(record.get("topic") or "未分类" for record in all_records)
+    by_week = Counter(record.get("week") or "未知周次" for record in all_records)
     by_mode = Counter(
         (record.get("answer_mode") if record.get("answer_mode") else record.get("mode")) or "search"
-        for record in records
+        for record in all_records
     )
     review_seen = set()
     next_reviews = []
-    for record in records:
+    for record in all_records:
         key = (record.get("topic") or "未分类", record.get("next_review") or "")
         if key in review_seen or not key[1]:
             continue
@@ -74,7 +82,8 @@ def learning_payload():
         for record in records[:10]
     ]
     return {
-        "total": len(records),
+        "total": len(all_records),
+        "analysis_window": len(records),
         "by_topic": dict(by_topic),
         "by_week": dict(by_week),
         "by_mode": dict(by_mode),

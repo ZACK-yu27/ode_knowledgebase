@@ -293,7 +293,7 @@
   askButton.addEventListener("click", askKimi);
   results.addEventListener("click", (event) => {
     const button = event.target.closest(".cite-btn");
-    if (button) openPage(button);
+    if (button && button.tagName !== "A") openPage(button);
   });
   document.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {

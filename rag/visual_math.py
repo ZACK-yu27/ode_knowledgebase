@@ -11,6 +11,8 @@ RELATED = {
     "limit_cycle": ["K189", "K190", "K191", "E103"],
     "pendulum": ["K023", "K138", "K181", "K182"],
 }
+MAX_CYCLES = 200
+MAX_DAMPING_TIME = 500
 
 
 def entries_by_id():
@@ -23,6 +25,8 @@ def citations_for(model):
     citations = []
     seen = set()
     for entry_id in RELATED[model]:
+        if entry_id not in entries:
+            raise ValueError(f"关联知识条目不存在: {entry_id}")
         entry = entries[entry_id]
         for doc in entry.get("doc_pages", []):
             key = (doc["doc_id"], tuple(doc.get("pages", [])))
@@ -73,12 +77,11 @@ def logistic_payload(params):
     decay = np.exp(-r * t)
     y = K / (1 + (K / y0 - 1) * decay)
     field = grid_field(np.linspace(0, t_end, 18), np.linspace(0, 1.6 * K, 18), lambda _, value: (1, r * value * (1 - value / K)))
-    used = {"r": r, "K": K, "y0": y0, "t_end": t_end}
     return {
         "model": "logistic",
         "title": "Logistic 方程：方向场与解曲线",
         "formula": "y' = r y (1 - y/K)",
-        "params": used,
+        "params": {"r": r, "K": K, "y0": y0, "t_end": t_end},
         "trajectory": trajectory(t, t, y),
         "field": field,
         "related_entries": RELATED["logistic"],
@@ -100,9 +103,18 @@ def limit_cycle_payload(params):
         return [factor * x + y, factor * y - x]
 
     t = np.linspace(0, t_end, 500)
-    result = solve_ivp(rhs, (0, t_end), [x0, y0], t_eval=t, rtol=1e-7, atol=1e-9)
+    result = solve_ivp(
+        rhs,
+        (0, t_end),
+        [x0, y0],
+        method="LSODA",
+        t_eval=t,
+        max_step=t_end / 200,
+        rtol=1e-6,
+        atol=1e-8,
+    )
     if not result.success:
-        raise ValueError("极限环数值积分失败")
+        raise ValueError("当前参数超出数值积分允许的计算量，请缩小时间范围")
     field = grid_field(np.linspace(-1.7, 1.7, 16), np.linspace(-1.7, 1.7, 16), lambda x, y: (rhs(None, [x, y])))
     return {
         "model": "limit_cycle",
@@ -125,26 +137,46 @@ def pendulum_payload(params):
     theta0 = number(params, "theta0", 0.8, -100, 100)
     omega0 = number(params, "omega0", 0, -100, 100)
     t_end = number(params, "t_end", 20, 0.1, 100)
+    cycles = t_end * math.sqrt(g / length) / (2 * math.pi)
+    damping_time = (mu / mass) * t_end
+    if cycles > MAX_CYCLES:
+        raise ValueError(f"参数使振荡周期数超过 {MAX_CYCLES}，请减小 g/l 或 t_end")
+    if damping_time > MAX_DAMPING_TIME:
+        raise ValueError(f"参数使阻尼时间尺度过强，请减小 μ/m 或 t_end")
+    sample_count = min(5000, max(500, int(math.ceil(cycles * 25))))
 
     def rhs(_, state):
         theta, omega = state
         return [omega, -(g / length) * math.sin(theta) - (mu / mass) * omega]
 
-    t = np.linspace(0, t_end, 500)
-    result = solve_ivp(rhs, (0, t_end), [theta0, omega0], t_eval=t, rtol=1e-7, atol=1e-9)
+    t = np.linspace(0, t_end, sample_count)
+    result = solve_ivp(
+        rhs,
+        (0, t_end),
+        [theta0, omega0],
+        method="LSODA",
+        t_eval=t,
+        max_step=t_end / 200,
+        rtol=1e-6,
+        atol=1e-8,
+    )
     if not result.success:
-        raise ValueError("数学摆数值积分失败")
-    field = grid_field(np.linspace(-2.5, 2.5, 16), np.linspace(-3, 3, 16), lambda theta, omega: (rhs(None, [theta, omega])))
+        raise ValueError("当前参数超出数值积分允许的计算量，请缩小时间范围")
+    theta = result.y[0]
+    omega = result.y[1]
+    theta_grid = np.linspace(float(theta.min() - 0.5), float(theta.max() + 0.5), 16)
+    omega_grid = np.linspace(float(omega.min() - 0.5), float(omega.max() + 0.5), 16)
+    field = grid_field(theta_grid, omega_grid, lambda angle, speed: (rhs(None, [angle, speed])))
     return {
         "model": "pendulum",
         "title": "数学摆：角度—角速度相图",
         "formula": "θ'=ω；ω'=-(g/l)sinθ-(μ/m)ω",
         "params": {"g": g, "l": length, "mu": mu, "m": mass, "theta0": theta0, "omega0": omega0, "t_end": t_end},
-        "trajectory": trajectory(result.t, result.y[0], result.y[1]),
+        "trajectory": trajectory(result.t, theta, omega),
         "field": field,
         "related_entries": RELATED["pendulum"],
         "doc_pages": citations_for("pendulum"),
-        "notes": ["横轴为角度 θ，纵轴为角速度 ω。", "μ>0 时有阻尼；μ=0 时可比较保守情形。"],
+        "notes": ["横轴为角度 θ，纵轴为角速度 ω。", "μ>0 时有阻尼；μ=0 时可比较保守情形。", "采样点随振荡频率自适应，避免高频曲线混叠。"],
     }
 
 

@@ -15,6 +15,7 @@
   };
   let currentView = "coverage";
   let currentModel = "logistic";
+  let focusEntry = null;
 
   function escapeHTML(value) {
     return String(value ?? "")
@@ -34,9 +35,15 @@
     document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
     document.querySelectorAll(".visual-view").forEach((section) => section.classList.add("hidden"));
     $(`#view-${view}`).classList.remove("hidden");
-    if (view === "coverage") loadCoverage();
+    if (view === "coverage") {
+      state.coverage = null;
+      loadCoverage();
+    }
     if (view === "math") loadPhase();
-    if (view === "history") loadLearning();
+    if (view === "history") {
+      state.learning = null;
+      loadLearning();
+    }
   }
 
   async function loadCoverage() {
@@ -104,17 +111,23 @@
   async function loadPhase() {
     const error = $("#math-error");
     error.classList.add("hidden");
+    const newModel = !state.phase || state.phase.model !== currentModel;
     try {
-      if (!state.phase || state.phase.model !== currentModel) {
-        const initial = await fetchJSON(`/api/visual/phase?model=${currentModel}`);
-        state.phase = initial;
-        renderParams();
-      }
       const inputs = Object.fromEntries([...document.querySelectorAll("#math-params input")].map((input) => [input.name, input.value]));
       const params = new URLSearchParams({ model: currentModel, ...inputs });
-      state.phase = await fetchJSON(`/api/visual/phase?${params.toString()}`);
-      renderPhase(state.phase);
+      const data = await fetchJSON(`/api/visual/phase?${params.toString()}`);
+      state.phase = data;
+      if (newModel) renderParams();
+      renderPhase(data);
     } catch (error) {
+      const canvas = $("#phase-canvas");
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ff7b89";
+        ctx.font = "14px monospace";
+        ctx.fillText("当前参数无法生成图形，请调整后重试", 24, 36);
+      }
       error.textContent = error.message;
       error.classList.remove("hidden");
     }
@@ -124,7 +137,8 @@
     $("#math-title").textContent = data.title;
     $("#math-formula").textContent = data.formula;
     $("#math-notes").innerHTML = `<ul>${(data.notes || []).map((note) => `<li>${escapeHTML(note)}</li>`).join("")}</ul>`;
-    $("#math-related").innerHTML = `关联条目：${(data.related_entries || []).map((entry) => `<code>${escapeHTML(entry)}</code>`).join(" · ")}`;
+    const focusText = focusEntry ? ` · 当前卡片条目：<code>${escapeHTML(focusEntry)}</code>` : "";
+    $("#math-related").innerHTML = `关联条目：${(data.related_entries || []).map((entry) => `<code>${escapeHTML(entry)}</code>`).join(" · ")}${focusText}`;
     const citations = [];
     for (const doc of data.doc_pages || []) {
       for (const page of (doc.pages || []).slice(0, 6)) {
@@ -172,6 +186,7 @@
     const mapX = (x) => margin.left + ((x - xmin) / (xmax - xmin)) * plotW;
     const mapY = (y) => margin.top + plotH - ((y - ymin) / (ymax - ymin)) * plotH;
     const format = (value) => {
+      if (value === 0) return "0";
       if (Math.abs(value) >= 1000) return value.toExponential(1);
       if (Math.abs(value) < 0.01) return value.toFixed(3);
       return value.toFixed(2).replace(/\.00$/, "");
@@ -189,20 +204,31 @@
       ctx.fillText(format(xmin + (xmax - xmin) * i / 5), x - 16, height - 30);
       ctx.fillText(format(ymax - (ymax - ymin) * i / 5), 12, y + 4);
     }
+    const axisLabels = { logistic: ["t", "y"], limit_cycle: ["x", "y"], pendulum: ["θ", "ω"] };
+    const [xLabel, yLabel] = axisLabels[data.model];
     ctx.fillStyle = "#9cc9bb";
-    ctx.fillText(data.model === "logistic" ? "t" : "x / θ", width - 30, height - 10);
-    ctx.fillText(data.model === "logistic" ? "y" : "y / ω", 14, 17);
+    ctx.fillText(xLabel, width - 30, height - 10);
+    ctx.fillText(yLabel, 14, 17);
 
+    const scaleX = plotW / (xmax - xmin);
+    const scaleY = plotH / (ymax - ymin);
     function arrow(x, y, dx, dy) {
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
-      const size = 8;
-      const x2 = x + ux * size;
-      const y2 = y - uy * size;
-      ctx.strokeStyle = "rgba(123,200,246,.38)";
+      const px = dx * scaleX;
+      const py = dy * scaleY;
+      const speed = Math.hypot(px, py);
+      if (speed < 1e-9) return;
+      const angle = Math.atan2(-py, px);
+      const size = 5 + Math.min(8, Math.log1p(speed) * 1.5);
+      const x2 = x + Math.cos(angle) * size;
+      const y2 = y - Math.sin(angle) * size;
+      ctx.strokeStyle = "rgba(123,200,246,.45)";
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - ux * 3 - uy * 2, y2 - uy * 3 + ux * 2); ctx.lineTo(x2 - ux * 3 + uy * 2, y2 - uy * 3 - ux * 2); ctx.closePath(); ctx.fillStyle = "rgba(123,200,246,.38)"; ctx.fill();
+      const wing1 = angle + Math.PI * 0.82;
+      const wing2 = angle - Math.PI * 0.82;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2); ctx.lineTo(x2 + Math.cos(wing1) * 3, y2 - Math.sin(wing1) * 3);
+      ctx.moveTo(x2, y2); ctx.lineTo(x2 + Math.cos(wing2) * 3, y2 - Math.sin(wing2) * 3);
+      ctx.stroke();
     }
     data.field.forEach((point) => arrow(mapX(point.x), mapY(point.y), point.dx, point.dy));
 
@@ -266,15 +292,15 @@
       `${data.total} 条记录`, `${Object.keys(data.by_topic).length} 个主题`, `${Object.keys(data.by_week).length} 周有记录`, `${modeCount} 次检索/问答`,
     ].map((item) => `<span class="stat">${escapeHTML(item)}</span>`).join("");
     renderBars("#history-topics", data.by_topic);
-    renderBars("#history-weeks", data.by_week);
+    renderBars("#history-weeks", data.by_week, true);
     const reviews = data.next_reviews || [];
     $("#history-reviews").innerHTML = reviews.length ? `<table><thead><tr><th>主题</th><th>下次复习</th></tr></thead><tbody>${reviews.map((item) => `<tr><td>${escapeHTML(item.topic)}</td><td>${escapeHTML(item.next_review)}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">暂无复习日期</div>';
     const recent = data.recent || [];
     $("#history-recent").innerHTML = recent.length ? `<table><thead><tr><th>时间</th><th>问题</th><th>条目</th><th>复习</th></tr></thead><tbody>${recent.map((record) => `<tr><td>${escapeHTML(record.date)} ${escapeHTML(record.time)}</td><td>${escapeHTML(record.query)}</td><td>${escapeHTML((record.entries || []).join("、"))}</td><td>${escapeHTML(record.next_review)}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">暂无历史记录</div>';
   }
 
-  function renderBars(selector, values) {
-    const entries = Object.entries(values || {}).sort((a, b) => b[1] - a[1]);
+  function renderBars(selector, values, sortByLabel = false) {
+    const entries = Object.entries(values || {}).sort(sortByLabel ? (a, b) => a[0].localeCompare(b[0]) : (a, b) => b[1] - a[1]);
     const max = Math.max(...entries.map(([, count]) => count), 1);
     $(selector).innerHTML = entries.length ? entries.map(([label, count]) => `
       <div class="bar-row">
@@ -287,6 +313,7 @@
   document.querySelectorAll(".tab").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.view)));
   $("#model-select").addEventListener("change", (event) => {
     currentModel = event.target.value;
+    focusEntry = null;
     state.phase = null;
     renderParams();
     loadPhase();
@@ -295,6 +322,7 @@
   window.addEventListener("resize", () => { if (state.phase && currentView === "math") drawPhase(state.phase); });
 
   const urlModel = new URLSearchParams(location.search).get("model");
+  focusEntry = new URLSearchParams(location.search).get("entry");
   if (urlModel && paramSpec[urlModel]) {
     currentModel = urlModel;
     $("#model-select").value = currentModel;

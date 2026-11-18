@@ -4,6 +4,7 @@ from pathlib import Path
 
 import fitz
 from flask import Flask, Response, jsonify, render_template, request
+from werkzeug.exceptions import HTTPException
 
 from .config import MANIFEST_PATH, ROOT, WEB_DIR
 from .generation import answer_question
@@ -177,6 +178,11 @@ def api_page(doc_id, page_number):
     except FileNotFoundError as exc:
         return jsonify({"error": str(exc)}), 404
     return Response(data, mimetype="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.errorhandler(HTTPException)
+def handle_http_exception(exc):
+    return jsonify({"error": exc.description}), exc.code
 
 
 @app.errorhandler(Exception)

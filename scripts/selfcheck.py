@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import hashlib
 import json
 import math
 import os
@@ -131,6 +132,14 @@ def main():
             else:
                 raise AssertionError(f"非法参数未拒绝: {bad_model} {bad_params}")
 
+        before_hashes = {
+            path: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in [history_file, weekly_file, index_file]
+        }
+        assert client.get("/static/visual.js").status_code == 200
+        assert client.get("/static/visual.css").status_code == 200
+        home = client.get("/")
+        assert home.status_code == 200 and 'href="/visual"' in home.get_data(as_text=True)
         assert client.get("/visual").status_code == 200
         coverage_response = client.get("/api/visual/coverage")
         assert coverage_response.status_code == 200
@@ -146,8 +155,25 @@ def main():
             assert response.get_json()["trajectory"]
         invalid_response = client.get("/api/visual/phase?model=unknown")
         assert invalid_response.status_code == 400
+        for bad in ["abc", "", "nan", "inf", "-inf"]:
+            assert client.get(f"/api/visual/phase?model=logistic&K={bad}").status_code == 400
+        extreme_frequency = client.get("/api/visual/phase?model=pendulum&g=100&l=0.001&t_end=100")
+        assert extreme_frequency.status_code == 400
+        extreme_damping = client.get("/api/visual/phase?model=pendulum&mu=100&m=0.001&t_end=100")
+        assert extreme_damping.status_code == 400
+        assert client.get("/api/page/999/999.png").status_code == 404
+        for payload in [logistic, limit_cycle, pendulum]:
+            for doc in payload["doc_pages"]:
+                assert doc["doc_id"] in doc_by_id
+                for page in doc["pages"]:
+                    assert 1 <= page <= doc_by_id[doc["doc_id"]]["pages"]
         history_after_visual = client.get("/api/history?limit=10")
         assert len(history_after_visual.get_json()) == history_count
+        after_hashes = {
+            path: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in [history_file, weekly_file, index_file]
+        }
+        assert after_hashes == before_hashes
     finally:
         shutil.rmtree(history_dir, ignore_errors=True)
         shutil.rmtree(log_dir, ignore_errors=True)
