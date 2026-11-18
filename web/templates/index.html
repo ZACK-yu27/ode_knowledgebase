@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ODE RAG // 微分方程知识库</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="scanlines"></div>
+  <main class="shell">
+    <header class="hero pixel-box">
+      <div class="eyebrow">IMA CORPUS / HYBRID RETRIEVAL / PAGE CITATIONS</div>
+      <h1>ODE RAG <span>微分方程知识库</span></h1>
+      <p class="subtitle">教材 · 课件 · 讲义 | 17 份 PDF / 658 页 | BM25 + TF-IDF + 结构化过滤</p>
+      <div id="stats" class="stats"></div>
+    </header>
+
+    <section class="search-panel pixel-box">
+      <form id="search-form">
+        <label class="sr-only" for="query">问题</label>
+        <div class="search-row">
+          <input id="query" name="query" type="text" autocomplete="off"
+                 placeholder="例如：极限环存在性怎么判断？">
+          <button type="submit" class="btn primary">检索证据</button>
+          <button type="button" id="ask-btn" class="btn accent">Kimi 回答</button>
+        </div>
+        <div class="filters">
+          <label>来源
+            <select id="source">
+              <option value="">全部</option>
+              <option value="教材">教材</option>
+              <option value="课件">课件</option>
+              <option value="讲义">讲义</option>
+            </select>
+          </label>
+          <label>类型
+            <select id="type">
+              <option value="">全部</option>
+              <option value="knowledge">知识点</option>
+              <option value="exam">考点</option>
+            </select>
+          </label>
+          <label>主题
+            <select id="topic">
+              <option value="">全部主题</option>
+              <option value="01_基本概念">01 基本概念 / 一阶方程</option>
+              <option value="02_存在唯一">02 存在唯一 / 延拓</option>
+              <option value="03_高阶方程">03 高阶方程 / 幂级数</option>
+              <option value="04_线性方程组">04 方程组 / Laplace</option>
+              <option value="05_非线性">05 非线性 / 稳定性</option>
+              <option value="06_一阶偏微分方程">06 一阶偏微分方程</option>
+              <option value="07_边值问题">07 边值问题 / 附录</option>
+            </select>
+          </label>
+          <span class="filter-hint">检索可在本地离线运行</span>
+        </div>
+      </form>
+      <div class="examples">
+        <button type="button" class="chip" data-query="极限环存在性怎么判断">极限环判据</button>
+        <button type="button" class="chip" data-query="Picard 存在唯一性定理需要什么条件">Picard 定理</button>
+        <button type="button" class="chip" data-query="教材和课件对稳定性的讲法有什么区别">稳定性对比</button>
+        <button type="button" class="chip" data-query="Laplace 变换的卷积定理">卷积定理</button>
+        <button type="button" class="chip" data-query="一阶线性微分方程的通解公式">一阶线性方程</button>
+      </div>
+    </section>
+
+    <section id="answer-panel" class="answer-panel pixel-box hidden">
+      <div class="panel-head">
+        <h2>回答</h2>
+        <span id="answer-mode" class="mode-badge"></span>
+      </div>
+      <div id="answer-warning" class="warning hidden"></div>
+      <div id="answer" class="answer markdown"></div>
+    </section>
+
+    <section class="results-section">
+      <div class="panel-head outside">
+        <h2>检索证据</h2>
+        <span id="result-count" class="muted"></span>
+      </div>
+      <div id="results" class="results"></div>
+    </section>
+  </main>
+
+  <div id="page-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="PDF 原页预览">
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-card pixel-box">
+      <div class="modal-head">
+        <div>
+          <strong id="page-title">PDF 原页</strong>
+          <div id="page-meta" class="muted"></div>
+        </div>
+        <button type="button" class="btn small" id="close-modal">关闭</button>
+      </div>
+      <div class="page-frame"><img id="page-image" alt="PDF 原页预览"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
