@@ -48,7 +48,7 @@ def collect_documents(kb_id):
 
     documents = []
     for item in root_items:
-        if item.get("media_type") == 1:
+        if item.get("media_type") == 1 and item.get("title") == "常微分方程.pdf":
             documents.append({"source": "教材", "title": item["title"], "media_id": item["media_id"]})
     for source in ["课件", "讲义"]:
         for item in list_knowledge(kb_id, folders[source]):
@@ -145,24 +145,10 @@ def main():
             flush=True,
         )
 
-    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    with PAGES_JSONL_PATH.open("w", encoding="utf-8") as handle:
-        for row in page_records:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    coverage = {
-        "documents": len(manifest),
-        "pages": sum(doc["pages"] for doc in manifest),
-        "text_pages": sum(doc["text_pages"] for doc in manifest),
-        "no_text_pages": sum(doc["no_text_pages"] for doc in manifest),
-        "by_source": {
-            source: {
-                "documents": sum(1 for doc in manifest if doc["source"] == source),
-                "pages": sum(doc["pages"] for doc in manifest if doc["source"] == source),
-            }
-            for source in ["教材", "课件", "讲义"]
-        },
-    }
-    COVERAGE_PATH.write_text(json.dumps(coverage, ensure_ascii=False, indent=2), encoding="utf-8")
+    from rag.exam_corpus import merge_exam_documents, write_corpus_metadata
+
+    manifest, page_records = merge_exam_documents(manifest, page_records)
+    coverage = write_corpus_metadata(manifest, page_records)
     print(json.dumps(coverage, ensure_ascii=False), flush=True)
 
 

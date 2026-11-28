@@ -1,25 +1,27 @@
 # 微分方程 RAG 知识库
 
-基于 IMA 知识库「微分方程」的本地课程知识库。它把 **17 份原始 PDF、658 页原文**与已有的结构化知识点/考点清单结合，提供：
+基于 IMA 知识库「微分方程」的本地课程知识库。它把 **17 份课程 PDF、658 页原文**、**3 套往年真题、4 页、25 题**与已有的结构化知识点/考点清单结合，提供：
 
 - 页面级原文检索
-- 知识点与考点条目检索
-- 教材、课件、讲义来源过滤
+- 知识点、考点与往年题目检索
+- 教材、课件、讲义、往年真题来源过滤
 - 带 PDF 页码的证据
 - 浏览器原页预览
 - 可选 Kimi 生成式回答
+- 逐题题型、风格与难度锚点，以及 `benchmark` CLI
 - 检索/问答历史，自动同步到课程根目录 `learning-log/` 的周度日志与索引
 
-> 课程级教学身份、满分训练规范、考试倒计时和每轮会话归档规则见上级目录的 [AGENTS.md](../AGENTS.md)。学习历史位于 [learning-log/](../learning-log/README.md)。
+> 课程级教学身份、满分训练规范、往年真题强制出题/考核协议和每轮会话归档规则见上级目录的 [AGENTS.md](../AGENTS.md)。真题蓝图位于 [past-exams/benchmark.md](../knowledge-base/past-exams/benchmark.md)，学习历史位于 [learning-log/](../learning-log/README.md)。
 
 ## 当前语料
 
-| 来源 | 文档数 | 页数 | 文本页面 | 扫描页面 |
+| 来源 | 文档数 | 页数 | 文本页面 | 扫描/图像页面 |
 |---|---:|---:|---:|---:|
 | 教材 | 1 | 264 | 0 | 264 |
 | 课件 | 7 | 317 | 317 | 0 |
 | 讲义 | 9 | 77 | 77 | 0 |
-| **合计** | **17** | **658** | **394** | **264** |
+| 往年真题 | 3 | 4 | 3 | 1 |
+| **合计** | **20** | **662** | **397** | **265** |
 
 ### 知识块
 
@@ -27,9 +29,12 @@
 |---|---:|---|
 | 结构化知识点 | 262 | 来自三来源规范化并集 |
 | 结构化考点 | 134 | 含“原文明确/归纳”层级 |
-| 结构化条目块 | 396 | 知识点与考点合计 |
-| 页面文本块 | 426 | 394 个有文本页面，长页拆块 |
-| 检索块总数 | 822 | 条目块 + 页面块 |
+| 结构化条目块 | 396 | 知识点与考点合计，不含真题 |
+| 往年题目块 | 25 | 独立 `question` 类型；当前 23 题可计分、2 题待核 |
+| 页面文本块 | 429 | 397 个有文本页面，长页拆块 |
+| 检索块总数 | 850 | 条目块 + 题目块 + 页面块 |
+
+真题不加入教材/课件/讲义的交集、并集统计。回忆版与手写稿保留证据等级和疑点；难度锚点是教师结构分析，不是官方说明。
 
 教材是扫描件，没有文本层，因此：
 
@@ -113,13 +118,17 @@ python -m venv .venv
 ```powershell
 cd ode-rag
 
-# 1. 从 IMA 恢复原始 PDF 与逐页文本（需要系统 Node.js）
+# 1. 从 IMA 恢复 17 份课程 PDF 与逐页文本（需要系统 Node.js）
 ..\.venv\Scripts\python.exe scripts\restore_corpus.py
 
-# 2. 解析结构化条目并生成检索块
+# 2. 首次导入三份本地真题原件；之后用 --reuse 幂等重建
+..\.venv\Scripts\python.exe scripts\import_exams.py --official-2019 "19岭南学院微分方程.pdf" --recall-2025 "23级常微分方程期末考试题回忆版.pdf" --handwritten-image "cc4471bbd7da4370c2815e5f4c0c24a9.jpg"
+..\.venv\Scripts\python.exe scripts\import_exams.py --reuse
+
+# 3. 解析结构化条目、25 道题并生成检索块
 ..\.venv\Scripts\python.exe scripts\build_knowledge.py
 
-# 3. 构建 BM25 + TF-IDF 混合索引
+# 4. 构建 BM25 + TF-IDF 混合索引
 ..\.venv\Scripts\python.exe scripts\build_index.py
 ```
 
@@ -134,7 +143,19 @@ python run.py search "极限环存在性怎么判断"
 python run.py search "Picard 定理的条件" --source 讲义 --type knowledge
 python run.py search "格林函数" --topic 07_边值问题
 python run.py search "稳定性" --json
+python run.py search "往年真题 极限环" --source 往年真题 --type question
 ```
+
+### 往年真题 Benchmark
+
+```bash
+python run.py benchmark
+python run.py benchmark --paper PE2019
+python run.py benchmark --question PE2025R-Q04
+python run.py benchmark --paper PE2019 --json
+```
+
+该命令只读，不产生检索历史。输出每卷题量、可计分题量、主题与难度分布、K/E 映射和风格档案。后续 agent 出题必须为每题记录 `benchmark_basis` 并审计难度对齐，完整规则见上级 `AGENTS.md` 和 `../knowledge-base/past-exams/benchmark.md`。
 
 ### 检索式回答
 
@@ -209,7 +230,7 @@ python run.py stats
 | POST | `/api/ask` | 检索、回答并同步学习档案 |
 | GET | `/api/history?limit=50` | 查询最近历史记录 |
 | GET | `/api/stats` | 语料和索引统计 |
-| GET | `/api/docs` | 17 份文档清单 |
+| GET | `/api/docs` | 20 份文档清单（17 份课程资料 + 3 套真题） |
 | GET | `/api/page/<doc_id>/<page>.png` | 渲染 PDF 原页 |
 
 `/api/ask` 请求示例：
@@ -237,6 +258,8 @@ ode-rag/
 │   ├── config.py             路径与运行配置
 │   ├── ima.py                IMA OpenAPI 客户端
 │   ├── knowledge.py          分册解析与检索块生成
+│   ├── exam_corpus.py        真题原件、哈希、恢复与合并
+│   ├── exam_questions.py     25 题解析、校验与风格档案
 │   ├── retrieval.py          BM25 + TF-IDF + 过滤 + 重排
 │   ├── generation.py         抽取式回答与 Kimi 生成
 │   ├── history.py            JSONL 历史与 learning-log 周度同步
@@ -244,20 +267,26 @@ ode-rag/
 │   ├── visual_math.py        数学模型与数值轨迹
 │   └── server.py             Flask API
 ├── scripts/
-│   ├── restore_corpus.py     恢复 17 份 PDF 与页面文本
-│   ├── build_knowledge.py    生成条目块与页面块
+│   ├── restore_corpus.py     恢复 17 份课程资料并合并本地真题
+│   ├── import_exams.py       导入/重建三套真题
+│   ├── build_knowledge.py    生成条目、题目与页面块
 │   ├── build_index.py        构建混合索引
 │   └── selfcheck.py          端到端自检
 ├── data/
 │   ├── corpus/
-│   │   ├── pdfs/             原始 PDF（本地保留，不提交 Git）
+│   │   ├── pdfs/             课程 PDF 与真题预览 PDF（本地保留）
+│   │   ├── exams/            三份真题原件（本地保留，不提交 Git）
 │   │   ├── pages/            每份文档的逐页文本 JSON
-│   │   ├── manifest.json     文档清单与哈希
+│   │   ├── manifest.json     20 份文档清单与哈希
 │   │   ├── pages.jsonl       全部页面文本
-│   │   └── coverage.json     658 页覆盖摘要
+│   │   └── coverage.json     662 页覆盖摘要
+│   ├── exams/
+│   │   ├── sources.json      真题原件登记与原始 SHA-256
+│   │   ├── questions.jsonl   25 个结构化题目与风格档案
+│   │   └── ima_sync.json     三份原件的 IMA 同步状态
 │   ├── knowledge/
-│   │   ├── entries.jsonl     396 个结构化条目
-│   │   ├── chunks.jsonl      822 个检索块
+│   │   ├── entries.jsonl     396 个结构化 K/E 条目
+│   │   ├── chunks.jsonl      850 个检索块
 │   │   └── stats.json
 │   ├── index/
 │   │   ├── bm25.pkl
@@ -278,12 +307,12 @@ ode-rag/
 
 ## 数据来源与可复现性
 
-- 原始 PDF 从 IMA 知识库「微分方程」动态获取。
-- 默认报告目录为同级目录 `../knowledge-base`。
-- 可设置 `ODE_RAG_REPORT_DIR` 覆盖。
-- IMA 凭证由现有 `ima_api.cjs` 从用户配置读取，不写入项目文件。
-- 重新下载原文需要本机 Node.js 与已配置的 IMA 凭证。
-- PDF 与索引不提交 Git；仓库只保留可重建脚本、结构化文本和前端。
+- 前 17 份课程 PDF 从 IMA 知识库「微分方程」动态获取；恢复脚本只把根目录的《常微分方程.pdf》识别为教材，避免根目录真题 PDF 混源。
+- 三份真题原件由 `import_exams.py` 本地登记，`restore_corpus.py` 在恢复课程资料后通过 `exam_corpus.py` 幂等合并；二者不会相互覆盖。
+- 三份真题原件另同步到 IMA 根目录，同步哈希见 `data/exams/ima_sync.json`；IMA 不会替代本地逐题档案。
+- 默认报告目录为同级目录 `../knowledge-base`，可用 `ODE_RAG_REPORT_DIR` 覆盖。
+- IMA 凭证由现有 `ima_api.cjs` 从用户配置读取，不写入项目文件；重新下载课程原文需要 Node.js 与已配置凭证。
+- PDF、真题原件与索引不提交 Git；仓库保留可重建脚本、结构化文本和前端。
 
 ## 自检
 
@@ -293,18 +322,20 @@ python scripts/selfcheck.py
 
 自检会验证：
 
-- 17 份文档、658 页覆盖
-- 396 个条目、822 个检索块
+- 20 份文档、662 页覆盖，doc 18–20 与三份原件 SHA-256
+- 396 个 K/E 条目、25 个题目块、850 个总检索块；23 题当前可计分
+- 非法题号、未知 K/E、越界页码和缺失风格字段会被拒绝
+- IMA 根目录存在真题 PDF 时仍只恢复 17 份课程资料
 - 每个页码引用均在文档页数范围内
-- 8 组课程问题的前 5 条召回
-- Flask 首页、检索 API、PDF 原页渲染
+- 11 组课程/真题问题的前 5 条召回及真题来源过滤
+- Flask 首页、检索 API、课程与真题 PDF 原页渲染
 - 检索与问答各产生一条历史，JSONL、周度学习日志和索引同步一致
 - 覆盖图、学习统计和三个数学模型接口，以及非法参数处理
 
 当前结果：
 
 ```json
-{"status":"PASS","documents":17,"pages":658,"chunks":822,"queries":8,"server":"OK","history_records":2,"learning_log_sync":"OK","visual_api":"OK","visual_models":3}
+{"status":"PASS","documents":20,"pages":662,"chunks":850,"question_entries":25,"scorable_questions":23,"queries":11,"server":"OK","history_records":2,"learning_log_sync":"OK","visual_api":"OK","visual_models":3}
 ```
 
 Kimi 生成链路也已用真实问题验证，能返回带教材/课件页码引用的回答。

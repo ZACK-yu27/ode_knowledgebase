@@ -1,0 +1,38 @@
+[
+  {
+    "paper_id": "PE2019",
+    "doc_id": 18,
+    "title": "19岭南学院微分方程.pdf",
+    "provenance": "official_paper",
+    "notes": "2019–2020 学年第 1 学期岭南学院 A 卷；闭卷，100 分，120 分钟。",
+    "original_file": "data/corpus/exams/18_19岭南学院微分方程.pdf",
+    "derived_pdf": "data/corpus/pdfs/18_19岭南学院微分方程.pdf",
+    "original_bytes": 59783,
+    "sha256": "4ab706bfb07e311a07eb3f533b424c8830fca62b56e48fa8ca556fb2b5d4e9e0",
+    "status": "active"
+  },
+  {
+    "paper_id": "PE2025R",
+    "doc_id": 19,
+    "title": "23级常微分方程期末考试题回忆版.pdf",
+    "provenance": "recall",
+    "notes": "文件标注 2025-01-14；回忆版，不是官方原卷。",
+    "original_file": "data/corpus/exams/19_23级常微分方程期末考试题回忆版.pdf",
+    "derived_pdf": "data/corpus/pdfs/19_23级常微分方程期末考试题回忆版.pdf",
+    "original_bytes": 36023,
+    "sha256": "18e7a2e3bfa3184f72abcf8f8f0622e34e1a86ec809da9f3bda689c924f709b6",
+    "status": "active"
+  },
+  {
+    "paper_id": "PEUND01",
+    "doc_id": 20,
+    "title": "图片 1（手写真题，年份待核）.pdf",
+    "provenance": "handwritten_recall",
+    "notes": "原始 JPG 保持不变；此 PDF 仅为本地原页预览派生件，年份、总分和时长未知。",
+    "original_file": "data/corpus/exams/20_cc4471bbd7da4370c2815e5f4c0c24a9.jpg",
+    "derived_pdf": "data/corpus/pdfs/20_handwritten_exam_undated.pdf",
+    "original_bytes": 166504,
+    "sha256": "63ffd74cb6741284cbf3544378c86a39ab811b55ef2a501012c1bfb3ade8cfd6",
+    "status": "active"
+  }
+]

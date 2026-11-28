@@ -73,9 +73,9 @@ def clean_chunk_text(text):
     capturing = False
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("- 内容："):
+        if stripped.startswith("- 内容：") or stripped.startswith("- 题干："):
             capturing = True
-            cleaned.append(stripped[len("- 内容："):].strip())
+            cleaned.append(stripped.split("：", 1)[1].strip())
             continue
         if stripped.startswith("- 页码证据：") or stripped.startswith("- 证据层级："):
             break
@@ -142,18 +142,25 @@ class SearchEngine:
         return {
             "chunks": len(self.chunks),
             "entries": sum(1 for chunk in self.chunks if chunk["kind"] == "entry"),
+            "questions": sum(1 for chunk in self.chunks if chunk["kind"] == "question"),
             "pages": sum(1 for chunk in self.chunks if chunk["kind"] == "page"),
             "documents": self.meta.get("documents", 0),
             "knowledge_entries": self.meta.get("knowledge_entries", 0),
             "exam_entries": self.meta.get("exam_entries", 0),
+            "question_entries": self.meta.get("question_entries", 0),
+            "scorable_questions": self.meta.get("scorable_questions", 0),
         }
 
     def _auto_filters(self, query, source, content_type):
         sources_mentioned = [item for item in ["教材", "课件", "讲义"] if item in query]
         if source is None and len(sources_mentioned) == 1 and not any(word in query for word in ["比较", "区别", "差异", "共同"]):
             source = sources_mentioned[0]
+        if source is None and "真题" in query:
+            source = "往年真题"
         if content_type is None:
-            if "考点" in query:
+            if "真题" in query:
+                content_type = "question"
+            elif "考点" in query:
                 content_type = "exam"
             elif any(word in query for word in ["知识点", "定义", "定理", "性质"]):
                 content_type = "knowledge"
@@ -212,7 +219,7 @@ class SearchEngine:
             type_boost = 0.0
             if content_type and chunk.get("content_type") == content_type:
                 type_boost += 0.05
-            if chunk["kind"] == "entry":
+            if chunk["kind"] in {"entry", "question"}:
                 type_boost += 0.04
             score = 0.62 * float(bm25[index]) + 0.38 * float(cosine[index]) + title_boost + type_boost
             if score <= 0:
@@ -245,6 +252,10 @@ class SearchEngine:
                     "topic": chunk.get("topic", ""),
                     "sources": chunk.get("source", []),
                     "doc_pages": chunk.get("doc_pages", []),
+                    "related_entries": chunk.get("related_entries", []),
+                    "status": chunk.get("status"),
+                    "provenance": chunk.get("provenance"),
+                    "style_profile": chunk.get("style_profile"),
                     "optional": chunk.get("optional", False),
                     "exam_type_by_source": chunk.get("exam_type_by_source", {}),
                     "snippet": extract_snippet(chunk.get("text", ""), query),

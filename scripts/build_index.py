@@ -81,6 +81,8 @@ def main():
         "page_chunks": sum(1 for chunk in chunks if chunk["kind"] == "page"),
         "knowledge_entries": knowledge_stats["entries"]["knowledge"],
         "exam_entries": knowledge_stats["entries"]["exam"],
+        "question_entries": knowledge_stats["questions"]["total"],
+        "scorable_questions": knowledge_stats["questions"]["scorable"],
         "bm25_terms": len(idf),
         "tfidf_features": matrix.shape[1],
         "tfidf_analyzer": "char_wb(2,4)",

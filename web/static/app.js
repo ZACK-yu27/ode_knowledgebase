@@ -105,9 +105,13 @@
 
   function renderHit(hit) {
     const sources = (hit.sources || []).map((source) => `<span class="badge">${escapeHTML(source)}</span>`).join("");
-    const kindLabel = hit.content_type === "exam" ? "考点" : (hit.content_type === "knowledge" ? "知识点" : "页面");
+    const kindLabels = { exam: "考点", knowledge: "知识点", question: "真题" };
+    const kindLabel = kindLabels[hit.content_type] || "页面";
     const shortId = hit.entry_id || hit.id || "";
     const optional = hit.optional ? '<span class="badge optional">选学/拓展</span>' : "";
+    const verification = hit.status === "needs_verification" ? '<span class="badge optional">原文待核 · 不计分</span>' : "";
+    const related = (hit.related_entries || []).length ? `<span class="badge">关联 ${escapeHTML(hit.related_entries.join("、"))}</span>` : "";
+    const difficulty = hit.style_profile?.difficulty_anchor ? `<span class="badge" title="教师分析，非官方难度">难度锚点：${escapeHTML(hit.style_profile.difficulty_anchor)}</span>` : "";
     const cites = pageLabels(hit).slice(0, 8).map((item) => {
       return `<button class="cite-btn" data-doc="${item.doc_id}" data-page="${item.page}" data-title="${escapeHTML(item.title)}" data-source="${escapeHTML(item.source)}">${escapeHTML(item.source)} · p.${item.page}</button>`;
     }).join("");
@@ -122,7 +126,7 @@
         </div>
         <div class="badges">
           <span class="badge kind">${kindLabel}${shortId ? " · " + escapeHTML(shortId) : ""}</span>
-          ${sources}${optional}
+          ${sources}${optional}${verification}${related}${difficulty}
           ${hit.topic ? `<span class="badge">${escapeHTML(hit.topic)}</span>` : ""}
         </div>
         <div class="snippet">${escapeHTML(hit.snippet || "")}</div>
@@ -230,9 +234,10 @@
       const data = await response.json();
       const items = [
         `${data.documents} 份文档`,
-        `${data.coverage?.pages || 658} 页`,
+        `${data.coverage?.pages || 662} 页`,
         `${data.knowledge_entries} 知识点`,
         `${data.exam_entries} 考点`,
+        `${data.question_entries || 0} 道真题`,
         `${data.chunks} 检索块`,
       ];
       $("#stats").innerHTML = items.map((item) => `<span class="stat">${escapeHTML(item)}</span>`).join("");

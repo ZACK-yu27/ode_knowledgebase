@@ -203,7 +203,7 @@ def build_page_chunks(manifest):
     return chunks
 
 
-def build_chunks(manifest, entries):
+def build_chunks(manifest, entries, questions=None):
     chunks = []
     for entry in entries:
         chunks.append(
@@ -224,6 +224,28 @@ def build_chunks(manifest, entries):
                     "aliases": entry["aliases"],
                     "characters": entry["characters"],
                 },
+            }
+        )
+    for question in questions or []:
+        chunks.append(
+            {
+                "id": question["id"],
+                "kind": "question",
+                "entry_id": question["id"],
+                "content_type": "question",
+                "title": f"{question['id']} {question['title']}",
+                "text": question["text"],
+                "source": question["source"],
+                "sources": question["source"],
+                "topic": question["topic"],
+                "doc_pages": question["doc_pages"],
+                "related_entries": question["related_entries"],
+                "status": question["status"],
+                "provenance": question["provenance"],
+                "style_profile": question["style_profile"],
+                "optional": False,
+                "exam_type_by_source": {},
+                "meta": {"paper_id": question["paper_id"], "number": question["number"]},
             }
         )
     chunks.extend(build_page_chunks(manifest))

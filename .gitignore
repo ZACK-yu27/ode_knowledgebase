@@ -1,5 +1,6 @@
 data/corpus/pdfs/
 data/corpus/pages/
+data/corpus/exams/
 data/index/
 data/history/
 __pycache__/

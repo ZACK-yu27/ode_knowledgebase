@@ -28,17 +28,145 @@ QUERIES = [
     ("李雅普诺夫稳定性判据", ("李雅普诺夫", "Lyapunov")),
     ("Bendixson 判据", ("Bendixson",)),
     ("一阶线性微分方程的通解", ("一阶线性",)),
+    ("往年真题 极限环", ("PE2019-Q07", "PE2019-Q08", "PE2025R-Q06", "PEUND01-Q07", "PEUND01-Q08")),
+    ("解对参数求偏导", ("PE2019-Q02", "PEUND01-Q02")),
+    ("首次积分 真题", ("PEUND01-Q08", "PE2025R-Q09", "PE2019-Q04", "PEUND01-Q04")),
 ]
 
 
+def check_restore_classification():
+    from unittest.mock import patch
+    from scripts import restore_corpus
+
+    root_items = [
+        {"title": "常微分方程.pdf", "media_id": "textbook", "media_type": 1},
+        {"title": "19岭南学院微分方程.pdf", "media_id": "exam-19", "media_type": 1},
+        {"title": "23级常微分方程期末考试题回忆版.pdf", "media_id": "exam-23", "media_type": 1},
+        {"title": "课件", "media_id": "slides-folder", "media_type": 99},
+        {"title": "讲义", "media_id": "handouts-folder", "media_type": 99},
+    ]
+    slides = [
+        {"title": f"ode{index:02d}p.pdf", "media_id": f"slide-{index}", "media_type": 1}
+        for index in range(1, 8)
+    ]
+    handouts = [
+        {"title": f"chap{chapter}.pdf", "media_id": f"handout-{index}", "media_type": 1}
+        for index, chapter in enumerate([6, 7, 8, 9, 10, 20, 21, 22, 23], 1)
+    ]
+
+    def fake_list(kb_id, folder_id=None):
+        if folder_id is None:
+            return root_items
+        return slides if folder_id == "slides-folder" else handouts
+
+    with patch.object(restore_corpus, "list_knowledge", side_effect=fake_list):
+        documents = restore_corpus.collect_documents("kb")
+    assert len(documents) == 17
+    assert sum(doc["source"] == "教材" for doc in documents) == 1
+    assert all("期末" not in doc["title"] and "岭南" not in doc["title"] for doc in documents)
+
+
+def check_exam_archive(manifest, coverage):
+    assert coverage["pages"] == 662
+    assert len(manifest) == 20
+    doc_by_id = {doc["doc_id"]: doc for doc in manifest}
+    for doc_id, pages in [(18, 1), (19, 2), (20, 1)]:
+        assert doc_by_id[doc_id]["pages"] == pages
+        assert doc_by_id[doc_id]["source"] == "往年真题"
+        assert (ROOT / doc_by_id[doc_id]["pdf"]).exists()
+
+    sources = json.loads((ROOT / "data/exams/sources.json").read_text(encoding="utf-8"))
+    assert len(sources) == 3
+    for source in sources:
+        original = ROOT / source["original_file"]
+        assert original.exists()
+        assert hashlib.sha256(original.read_bytes()).hexdigest() == source["sha256"]
+
+    paper_dir = ROOT.parent / "knowledge-base/past-exams"
+    paper_files = {
+        "PE2019": "2019-2020-lingnan-A.md",
+        "PE2025R": "2025-01-14-grade2023-recall.md",
+        "PEUND01": "undated-handwritten-image-01.md",
+    }
+    expected_counts = {"PE2019": 8, "PE2025R": 9, "PEUND01": 8}
+    all_ids = []
+    for paper_id, filename in paper_files.items():
+        text = (paper_dir / filename).read_text(encoding="utf-8")
+        ids = re.findall(rf"^- \[ \] \*\*({paper_id}-Q\d{{2}})　", text, re.M)
+        assert len(ids) == expected_counts[paper_id]
+        assert ids == [f"{paper_id}-Q{index:02d}" for index in range(1, expected_counts[paper_id] + 1)]
+        all_ids.extend(ids)
+    assert len(all_ids) == 25 and len(set(all_ids)) == 25
+    recall = (paper_dir / paper_files["PE2025R"]).read_text(encoding="utf-8")
+    q04 = recall.split("**PE2025R-Q04　", 1)[1].split("- [ ] **PE2025R-Q05", 1)[0]
+    assert "- 转写状态：needs_verification" in q04
+
+
+def check_question_data(manifest):
+    import subprocess
+    import tempfile
+    from rag.exam_questions import build_questions, parse_question_blocks
+
+    questions = build_questions(manifest)
+    assert len(questions) == 25
+    assert len({question["id"] for question in questions}) == 25
+    assert sum(question["status"] == "verified" for question in questions) == 23
+    required_profile = {
+        "task_verbs", "methods", "calculation_load", "reasoning_demand",
+        "integration_level", "difficulty_anchor",
+    }
+    for question in questions:
+        assert required_profile <= set(question["style_profile"])
+        assert question["related_entries"]
+        assert question["doc_pages"]
+
+    valid_entry_ids = {"E026"}
+    manifest_by_id = {18: {"doc_id": 18, "source": "往年真题", "title": "19岭南学院微分方程.pdf", "pages": 1}}
+    valid_block = """# 测试卷\n\n- [ ] **PE2019-Q01　测试题**\n  - 题干：求方程通解。\n  - 主题：01_基本概念_一阶方程与模型\n  - 关联条目：E026\n  - 页码证据：[^18^] PDF 第1页\n  - 转写状态：verified\n  - 考查动作：求通解\n  - 核心方法：Bernoulli 代换\n  - 计算量：中\n  - 推理证明要求：计算推导\n  - 综合度：单一方法\n  - 难度锚点：标准\n  - 备注：无\n"""
+    invalid_blocks = [
+        valid_block.replace("E026", "E999"),
+        valid_block.replace("PDF 第1页", "PDF 第99页"),
+        valid_block.replace("  - 难度锚点：标准\n", ""),
+        valid_block + valid_block.split("- [ ] **", 1)[1].join(["- [ ] **", ""]),
+    ]
+    with tempfile.TemporaryDirectory(prefix="ode-rag-question-validation-") as directory:
+        path = Path(directory) / "questions.md"
+        for block in invalid_blocks:
+            path.write_text(block, encoding="utf-8")
+            try:
+                parse_question_blocks(path, manifest_by_id, valid_entry_ids)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("非法题目块未被拒绝")
+
+    paper = subprocess.run(
+        [sys.executable, "run.py", "benchmark", "--paper", "PE2019", "--json"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+    )
+    paper_payload = json.loads(paper.stdout)
+    assert paper_payload["paper_id"] == "PE2019" and len(paper_payload["questions"]) == 8
+    single = subprocess.run(
+        [sys.executable, "run.py", "benchmark", "--question", "PE2025R-Q04", "--json"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+    )
+    assert json.loads(single.stdout)["status"] == "needs_verification"
+    summary = subprocess.run(
+        [sys.executable, "run.py", "benchmark", "--json"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+    )
+    assert json.loads(summary.stdout)["summary"]["scorable"] == 23
+
+
 def main():
-    engine = SearchEngine.load()
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    chunks = [json.loads(line) for line in CHUNKS_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
     coverage = json.loads(COVERAGE_PATH.read_text(encoding="utf-8"))
-    assert coverage["pages"] == 658
-    assert len(manifest) == 17
-    assert len(chunks) == 822
+    check_restore_classification()
+    check_exam_archive(manifest, coverage)
+    check_question_data(manifest)
+    engine = SearchEngine.load()
+    chunks = [json.loads(line) for line in CHUNKS_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(chunks) == 850
 
     doc_by_id = {doc["doc_id"]: doc for doc in manifest}
     for chunk in chunks:
@@ -55,6 +183,13 @@ def main():
             failures.append((query, expected, [hit["title"] for hit in hits]))
     if failures:
         raise AssertionError(f"检索自检失败: {failures}")
+    stats = engine.stats()
+    assert stats["entries"] == 396 and stats["questions"] == 25 and stats["pages"] == 429
+    question_hits = engine.search("极限环", top_k=20, source="往年真题", content_type="question")
+    assert question_hits and all(hit["kind"] == "question" for hit in question_hits)
+    assert all(hit["sources"] == ["往年真题"] for hit in question_hits)
+    assert all(hit["related_entries"] and hit["style_profile"] for hit in question_hits)
+    assert all(hit["status"] in {"verified", "needs_verification"} for hit in question_hits)
 
     hits = engine.search("极限环存在性怎么判断", top_k=4)
     result = answer_question("极限环存在性怎么判断", hits, generate=False)
@@ -140,7 +275,13 @@ def main():
         assert client.get("/static/visual.js").status_code == 200
         assert client.get("/static/visual.css").status_code == 200
         home = client.get("/")
-        assert home.status_code == 200 and 'href="/visual"' in home.get_data(as_text=True)
+        home_text = home.get_data(as_text=True)
+        assert home.status_code == 200 and 'href="/visual"' in home_text
+        assert 'value="往年真题"' in home_text and 'value="question"' in home_text
+        assert "17 份课程资料 + 3 套真题" in home_text
+        for doc_id, page_number in [(18, 1), (19, 2), (20, 1)]:
+            exam_page = client.get(f"/api/page/{doc_id}/{page_number}.png")
+            assert exam_page.status_code == 200 and exam_page.content_type == "image/png"
         assert client.get("/visual").status_code == 200
         coverage_response = client.get("/api/visual/coverage")
         assert coverage_response.status_code == 200
@@ -193,6 +334,8 @@ def main():
                 "documents": len(manifest),
                 "pages": coverage["pages"],
                 "chunks": len(chunks),
+                "question_entries": stats["questions"],
+                "scorable_questions": stats["scorable_questions"],
                 "queries": len(QUERIES),
                 "server": "OK",
                 "history_records": history_count,

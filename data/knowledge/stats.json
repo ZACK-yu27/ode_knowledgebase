@@ -1,16 +1,27 @@
 {
-  "documents": 17,
-  "pages": 658,
-  "text_pages": 394,
+  "documents": 20,
+  "pages": 662,
+  "text_pages": 397,
   "entries": {
     "total": 396,
     "knowledge": 262,
     "exam": 134
   },
+  "questions": {
+    "total": 25,
+    "scorable": 23,
+    "needs_verification": 2,
+    "by_paper": {
+      "PE2019": 8,
+      "PE2025R": 9,
+      "PEUND01": 8
+    }
+  },
   "chunks": {
-    "total": 822,
+    "total": 850,
     "entry": 396,
-    "page": 426
+    "question": 25,
+    "page": 429
   },
   "entry_topics": {
     "01_基本概念_一阶方程与模型": 122,
