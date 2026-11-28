@@ -1,0 +1,24 @@
+{
+  "documents": 20,
+  "pages": 662,
+  "text_pages": 397,
+  "no_text_pages": 265,
+  "by_source": {
+    "教材": {
+      "documents": 1,
+      "pages": 264
+    },
+    "课件": {
+      "documents": 7,
+      "pages": 317
+    },
+    "讲义": {
+      "documents": 9,
+      "pages": 77
+    },
+    "往年真题": {
+      "documents": 3,
+      "pages": 4
+    }
+  }
+}

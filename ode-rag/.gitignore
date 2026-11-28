@@ -1,0 +1,10 @@
+data/corpus/pdfs/
+data/corpus/pages/
+data/corpus/exams/
+data/index/
+data/history/
+__pycache__/
+*.pyc
+.venv/
+*.log
+.DS_Store
